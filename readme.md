@@ -202,6 +202,11 @@ New behaviour can be switched off with an environment variable (put it in `hooks
   (`host/rx_backend.c`)
 - (v0.3.16) The exposure meter's map (which program writes which block) from HeyListen's research; on it our own rule that a
   zero read is held only while the block's program runs (`RX_VK_METER_HOLD=2`: as before). (`gpu/vk/vk_memory.cpp`)
+- (v0.3.17) The Volumetric fog row: the fog volume's three compute programs left out at Off, applied at once (`RX_VK_FOG`).
+  From HeyListen (Sacrappy). (`gpu/vk/lowend_rule.h`, `gpu/vk/vk_draw.cpp`, `gpu/vk/vk_menu.cpp`)
+- (v0.3.17) A finalized texture whose storage the game has written over goes in the eviction pass
+  (`RX_VK_FINALIZED_OBSOLETE=0`: kept). From Longshot (mooki, #1443), via HeyListen. (`gpu/vk/vk_texture.cpp`)
+- (v0.3.17) The exposure sums' held runs and last sums in the log, after HeyListen's EXPO1 research. (`gpu/vk/vk_replay.cpp`)
 
 **Sound**
 
