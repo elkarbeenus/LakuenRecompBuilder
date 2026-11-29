@@ -2812,19 +2812,37 @@ void invalidate(uint64_t gpu, uint64_t size) {
             std::array<uint32_t, 4> w{};
             host->gpu_read(gpu, w.data(), 16);
             std::lock_guard lk(mu);
+            // (LaküenRecomp, after HeyListen's EXPO1 research: a meter whose sums stop coming is given the same sums for good and the
+            // game's exposure stands still at the zone where it froze, a washed-out picture. Each block's run of held reads is
+            // counted and a run of 600 is said; every 3000 reads the blocks' last sums are logged, the sums the exposure is set from)
+            static std::unordered_map<uint64_t, uint32_t> streak;
+            uint32_t& run = streak[gpu];
             if (w[0] | w[1] | w[2] | w[3]) {
                 last[gpu] = w;
+                if (run >= 600) logf("vk: exposure sums: block %#llx fresh again after %u held reads", (unsigned long long)gpu, run);
+                run = 0;
             } else if (auto it = last.find(gpu); it != last.end()) {
                 if (hold) {
                     guest_cpu_write(gpu, it->second.data(), 16);   // (the write-back diff's shadows hear of it)
                     st_given++;
+                    if (++run == 600)
+                        logf("vk: exposure sums: block %#llx given its last result 600 times in a row (its program runs, its sums "
+                             "do not come: the exposure stands still)", (unsigned long long)gpu);
                 } else {
                     last.erase(it);   // (its program no longer runs: the zeros are the game's, as on the console)
+                    run = 0;
                 }
             }
             if (++st_reads % 2000 == 0)
                 logf("vk: exposure sums: 2000 reads, %lld of them given the last result again (RX_VK_METER_HOLD)",
                      (long long)st_given.exchange(0));
+            if (st_reads % 3000 == 0)
+                for (const auto& [g, s] : last) {
+                    float f[4];
+                    std::memcpy(f, s.data(), 16);
+                    logf("vk: exposure sums: block %#llx: %.3f %.3f %.3f %.3f (%s)", (unsigned long long)g, f[0], f[1], f[2], f[3],
+                         streak[g] ? "held" : "fresh");
+                }
         }
     }
     static const bool always = env_on("RX_VK_INVALIDATE_WAIT");
