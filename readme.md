@@ -207,6 +207,13 @@ New behaviour can be switched off with an environment variable (put it in `hooks
 - (v0.3.17) A finalized texture whose storage the game has written over goes in the eviction pass
   (`RX_VK_FINALIZED_OBSOLETE=0`: kept). From Longshot (mooki, #1443), via HeyListen. (`gpu/vk/vk_texture.cpp`)
 - (v0.3.17) The exposure sums' held runs and last sums in the log, after HeyListen's EXPO1 research. (`gpu/vk/vk_replay.cpp`)
+- (v0.3.18) The Steam Deck's GPU held at amdgpu's peak power state while the game runs (`RX_VK_GPU_CLOCK=0`: the driver's
+  clocks; `=1` or `peak` elsewhere). From Longshot (Zelda Ootr, #1053), via HeyListen. (`gpu/vk/gpu_clock.h`,
+  `gpu/vk/vk_gpu_clock.cpp`)
+- (v0.3.18) A mesh fallback program with bigger payloads reuses the record arena (Longshot #551, Zelda Ootr); a character's
+  shadow map reserves stepped storage (`HOS_SHADOW_BUCKET=0`: off; Longshot #1256, SadTransGirl); large ASTC textures as BC3
+  on integrated GPUs; failed sparse binds unbound for the retry; BC3 copies kept to whole blocks. Via HeyListen.
+  (`gpu/vk/vk_draw.cpp`, `host/shadow_slot.h`, `host/nvn_native.c`, `gpu/vk/vk_texture.cpp`)
 
 **Sound**
 
