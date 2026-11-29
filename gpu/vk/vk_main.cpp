@@ -31,6 +31,7 @@ static_assert(mkwvk::kQueueGraphics == VK_QUEUE_GRAPHICS_BIT && mkwvk::kQueueCom
 #include "vk_dlss.h"
 #include "vk_fsr4.h"
 #include "vk_reflex.h"
+#include "vk_gpu_clock.h"   // (Longshot: the Steam Deck's GPU clock)
 #include "vk_antilag.h"
 #include "vk_progress.h"
 #include "vk_programs.h"
@@ -732,6 +733,10 @@ bool create_device() {
     coopmat_init();
     reflex_device_created();
     antilag_device_created();
+    // (Longshot 60bf15bd by Zelda Ootr, via HeyListen 309406b039: on the Steam Deck the GPU held at amdgpu's peak power state while
+    // the game runs, +19 to +46 % on the OLED and +8 to +20 % on the LCD in Longshot's measures; RX_VK_GPU_CLOCK=0: not, =1 or
+    // peak: asked elsewhere too. gpu_clock.h; the render node from VK_EXT_physical_device_drm, which needs no enabling to be asked)
+    gpu_clock_device_created(has_extension(exts, VK_EXT_PHYSICAL_DEVICE_DRM_EXTENSION_NAME));
     if (dev.push_descriptor) {
         VkPhysicalDevicePushDescriptorPropertiesKHR pp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PUSH_DESCRIPTOR_PROPERTIES_KHR};
         VkPhysicalDeviceProperties2 p2{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2};
