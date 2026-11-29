@@ -9395,7 +9395,7 @@ void fog_clear_images(VkCommandBuffer cmd, NvnState& s, const Program& p) {
     full_barrier(cmd, "after the fog volume's clear");
     for (const auto& i : images) {
         ParLock lk;
-        texture_written(i.first, "fog clear");
+        texture_written(i.first);   // (the fog volume cleared; no reason: it is no virtual-pool texture)
     }
 }
 void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t z, uint64_t indirect) {
