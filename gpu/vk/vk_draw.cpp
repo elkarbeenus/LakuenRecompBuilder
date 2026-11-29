@@ -75,6 +75,7 @@
 #include "vk_work.h"   // (after the others: counts the commands that do GPU work, for full_barrier)
 
 #include "predict_limits.h"   // (LaküenRecomp: what the prediction of pipelines holds itself to)
+#include "lowend_rule.h"   // (HeyListen: the Volumetric fog row, the fog's programs)
 namespace mkwvk {
 
 // (LaküenRecomp) The memory the system can still give, MB: Linux's MemAvailable (the prediction's reserve, predict_limits.h);
@@ -9364,6 +9365,39 @@ void predicted_check() {
     }).detach();
 }
 
+// (HeyListen) the fog volume's images, cleared once its row is switched off (lowend_rule.h FogGate): the volume would keep the
+// last haze it was given, frozen in the distance
+void fog_clear_images(VkCommandBuffer cmd, NvnState& s, const Program& p) {
+    std::vector<std::pair<Texture*, uint32_t>> images;
+    for (const Stage& st : p.stages)
+        for (const auto& d : st.info.image_descriptors) {
+            if (!d.is_written) continue;
+            const VkImageViewType vt = view_type(d.type);
+            for (uint32_t k = 0; k < d.count; k++) {
+                const uint32_t handle = handle_of(s, st, d, k);
+                Texture* tex = nullptr;
+                uint32_t level = 0;
+                if (!handle || !texture_view_of(handle, vt, ViewUse::Storage, image_format(d.format), &tex, &level) || !tex ||
+                    tex->sparse || !(tex->usage & VK_IMAGE_USAGE_TRANSFER_DST_BIT) || !(tex->aspect & VK_IMAGE_ASPECT_COLOR_BIT))
+                    continue;
+                bool seen = false;
+                for (const auto& i : images) seen = seen || (i.first == tex && i.second == level);
+                if (!seen) images.push_back({tex, level});
+            }
+        }
+    if (images.empty()) return;
+    full_barrier(cmd, "the fog volume's clear (the Volumetric fog row off)");
+    const VkClearColorValue zero{};
+    for (const auto& i : images) {
+        const VkImageSubresourceRange r{VK_IMAGE_ASPECT_COLOR_BIT, i.second, 1, 0, VK_REMAINING_ARRAY_LAYERS};
+        vkCmdClearColorImage(cmd, i.first->image, VK_IMAGE_LAYOUT_GENERAL, &zero, 1, &r);
+    }
+    full_barrier(cmd, "after the fog volume's clear");
+    for (const auto& i : images) {
+        ParLock lk;
+        texture_written(i.first, "fog clear");
+    }
+}
 void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t z, uint64_t indirect) {
     PROF(PROF_DISPATCH);
     DispatchClock dclock;
@@ -9449,6 +9483,21 @@ void dispatch(VkCommandBuffer cmd, NvnState& s, uint32_t x, uint32_t y, uint32_t
                 if (e > q && !strncmp(hex, q, (size_t)(e - q))) return;
                 q = *e ? e + 1 : e;
             }
+        }
+    }
+    if (const int fog_idx = lowend_rule::fog_program_index(cp->key); fog_idx >= 0) {   // (the Volumetric fog row, RX_VK_FOG: lowend_rule.h)
+        static std::mutex fog_mu;
+        static lowend_rule::FogGate fog_gate;
+        lowend_rule::FogStep step;
+        {
+            std::lock_guard lk(fog_mu);
+            step = fog_gate.step(fog_runs(), fog_idx);
+        }
+        if (step != lowend_rule::FogStep::Run) {   // (Off: its images cleared for the first dispatches, then the dispatch left out)
+            static std::atomic<int> told{0};
+            if (!told++) logf("vk: volumetric fog off (the Volumetric fog row, RX_VK_FOG): its three programs' dispatches left out");
+            if (step == lowend_rule::FogStep::Clear) fog_clear_images(cmd, s, *cp);
+            return;
         }
     }
     dclock.key = cp->key;

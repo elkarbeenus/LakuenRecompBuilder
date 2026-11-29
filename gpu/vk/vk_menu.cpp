@@ -33,6 +33,7 @@
 #include "vk_gprof.h"   // (LaküenRecomp: the Effect finder's ranking)
 #include "lakuen_diag.h"   // (LaküenRecomp: the Mark a visual problem row)
 #include "vk_menu.h"
+#include "lowend_rule.h"   // (the Volumetric fog row)
 #include "vk_menu_hit.h"
 #include "vk_fps.h"    // (the FPS counter's levels and numbers)
 #include "vk_draw.h"   // (pipeline_cache_save: Restart now keeps what was built)
@@ -1334,6 +1335,9 @@ Row rows[] = {
     {TAB_GRAPHICS, "Fog boxes", &opts.fog_boxes, 0, 1, 1, tx_onoff,
      "Two small fog-volume draws that come out wrong: off, against white figures and haze in water and fountains (from Project "
      "ReLink). On draws them as the game asks. At once.", nullptr, false, true},
+    {TAB_GRAPHICS, "Volumetric fog", &opts.fog, 0, 1, 1, tx_onoff,
+     "The haze in the distance and the mist of forests and steamy places. Off leaves the fog volume out: lighter on the GPU and "
+     "a crisper picture, and it may take the white haze away (from HeyListen). Applies at once.", nullptr, false, true},
     {TAB_GRAPHICS, "Fog density", &opts.fog_density, 25, 100, 25, tx_percent_own,
      "Thins the game's volumetric fog, against the white haze some places show (a workaround: its cause is open). Lower is "
      "clearer, interiors' fog too. Applies after a restart; the first start after a change prepares the shaders again.",
@@ -4460,6 +4464,15 @@ float shadow_resolution_factor() {   // (the value the game started with: textur
         return k[std::clamp(opts.shadow_res, 0, 4)];
     }();
     return f;
+}
+// (HeyListen 5716afbf27 / 1d9f456959) the Volumetric fog row: asked at each fog dispatch, so it applies at once; RX_VK_FOG (0 off, 1
+// on), read once, stands over the row
+bool fog_runs() {
+    static const int env = [] { const char* e = getenv("RX_VK_FOG"); return e && *e ? atoi(e) : -1; }();
+    const bool v = lowend_rule::fog_on(env, opts.fog);
+    static std::atomic<int> last{-1};
+    if (last.exchange(v) != (int)v) logf("vk: volumetric fog %s%s", v ? "on" : "off", env >= 0 ? " (RX_VK_FOG)" : " (the Volumetric fog row)");
+    return v;
 }
 bool menu_effect_off(uint64_t key) {   // (LaküenRecomp: the Effect pass rows and the Effect finder, live)
     if (finder_on()) {

@@ -47,6 +47,7 @@ struct Options {
     int report = 0;       // (LaküenRecomp) Create master log: each change writes masterlog-debugging.txt beside the log; not saved
     int fog_boxes = 0;      // (LaküenRecomp) Fog boxes: the two volume-box draws (vk_menu.cpp menu_effect_off), off by default
     int fog_density = 100;  // (LaküenRecomp) Fog density, percent (vk_shader.cpp fog_factor; read at the start)
+    int fog = 1;            // (HeyListen) Volumetric fog: the fog volume's three compute programs run (1) or are left out (0); live
     int brightness = 100;   // (LaküenRecomp) Brightness, percent (vk_shader.cpp brightness_factor; read at the start)
     int parallel_rec = 0; // (LaküenRecomp) Parallel recording: 0 as the profile's RX_VK_PARALLEL, 1 off; read at the start
                           // (vk_replay.cpp par_threads)
@@ -140,6 +141,7 @@ bool resolution_auto();       // (the game's dynamic resolution: Resolution Auto
 int resolution_scale();       // (the fixed path's scale in 1/10000: the Resolution row's, as a twelfth of the output)
 float shadow_resolution_factor();   // (the Shadow quality row's scale as it was at the start: 1 the game's)
 bool menu_shadows_off();           // (LaküenRecomp: the Shadow quality row at Off)
+bool fog_runs();   // (HeyListen: the Volumetric fog row, RX_VK_FOG over it; asked at each fog dispatch)
 bool menu_effect_off(uint64_t key);   // (LaküenRecomp: an Effect pass row at Off names this program)
 int menu_file_int(const char* key, int def);   // (LaküenRecomp: the last <key>= line of hookshot_options.ini, before the menu loads)
 void menu_option_set(int id, int value);   // (from the game's side: 7 the mouse's sensitivity, the - and = keys)
